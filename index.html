@@ -238,13 +238,27 @@ const helper=new THREE.Object3D();
 function build(t){
   if(!t.point||!body)return;
   helper.position.copy(t.point);helper.lookAt(t.point.clone().add(t.normal));helper.rotateZ(THREE.MathUtils.degToRad(t.rot));
-  const w=t.size/UNIT,h=w*t.aspect,size=new THREE.Vector3(w,h,Math.max(w,h)*0.9);
-  const geo=new DecalGeometry(body,t.point,helper.rotation,size);
+  const w=t.size/UNIT,h=w*t.aspect,size=new THREE.Vector3(w,h,THREE.MathUtils.clamp(Math.max(w,h)*0.7,0.3,0.8));
+  const geo=facing(new DecalGeometry(body,t.point,helper.rotation,size),t.normal);
   if(!t.mesh){
     const m=new THREE.MeshStandardMaterial({map:t.tex,transparent:true,depthTest:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-4,roughness:.7});
     t.mesh=new THREE.Mesh(geo,m);t.mesh.renderOrder=1;scene.add(t.mesh);
   }else{t.mesh.geometry.dispose();t.mesh.geometry=geo;}
   t.mesh.material.opacity=t.op/100;
+}
+// Garde seulement les faces tournées vers le tatoueur : rien ne traverse le bras ou le corps
+function facing(geo,n){
+  const P=geo.attributes.position.array,N=geo.attributes.normal.array,U=geo.attributes.uv.array,p=[],nn=[],u=[];
+  for(let i=0;i<P.length/3;i+=3){
+    let d=0;for(let k=0;k<3;k++){const j=(i+k)*3;d+=N[j]*n.x+N[j+1]*n.y+N[j+2]*n.z;}
+    if(d/3<0.15)continue;
+    for(let k=0;k<3;k++){const j=(i+k)*3,q=(i+k)*2;p.push(P[j],P[j+1],P[j+2]);nn.push(N[j],N[j+1],N[j+2]);u.push(U[q],U[q+1]);}
+  }
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));
+  g.setAttribute('normal',new THREE.Float32BufferAttribute(nn,3));
+  g.setAttribute('uv',new THREE.Float32BufferAttribute(u,2));
+  geo.dispose();return g;
 }
 let pending=0;
 function rebuild(){if(pending)return;pending=requestAnimationFrame(()=>{pending=0;if(sel){build(sel);}});}
