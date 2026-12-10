@@ -6,7 +6,7 @@
 <title>Essayage de tatouage 3D</title>
 <meta name="claude:search" content="Simulateur de tatouage en 3D : on importe une image, on clique sur un corps humain en 3D pour la poser, puis on règle la taille en centimètres, la rotation, l'opacité et la couleur de l'encre. Le corps tourne dans tous les sens, avec plusieurs teintes de peau et vues rapides. Fond sombre façon studio, panneau de réglages à droite.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Pirata+One&family=Work+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Pirata+One&family=Great+Vibes&family=UnifrakturMaguntia&family=Work+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 /* VOICE: un studio de tatouage, franc et pratique.
    IDEA: la cabine d'essayage du tatoueur : le corps sous la lampe, le flash à côté.
@@ -38,6 +38,12 @@ body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Work Sans",sy
 .pop{position:absolute;z-index:3;display:flex;gap:6px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:6px;box-shadow:0 8px 24px rgba(0,0,0,.25);transform:translate(-50%,calc(-100% - 14px))}
 .pop[hidden]{display:none}
 .ghost{position:fixed;z-index:50;width:72px;height:72px;pointer-events:none;object-fit:contain;opacity:.85;transform:translate(-50%,-50%);filter:drop-shadow(0 4px 10px rgba(0,0,0,.4))}
+.modal{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.6);display:grid;place-items:center;padding:16px}
+.modal[hidden]{display:none}
+.mbox{background:var(--panel);border-radius:16px;padding:16px;display:grid;gap:12px;max-width:min(900px,100%);max-height:100%;overflow:auto}
+.mbox img{width:100%;border-radius:10px;display:block}
+.mbox p{margin:0;font-size:13px;color:var(--mute)}
+a.chip{display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
 .load{position:absolute;inset:0;display:grid;place-items:center;font-size:15px;color:var(--mute)}
 .load[hidden]{display:none}
 .chip{border:1px solid var(--line);background:var(--panel);color:var(--ink);font:500 13px "Work Sans";min-height:38px;padding:0 12px;border-radius:8px;cursor:pointer}
@@ -60,6 +66,7 @@ button:focus-visible,input:focus-visible,label:focus-within{outline:2px solid va
     <button class="chip" data-v="gauche">Gauche</button>
     <button class="chip" data-v="droite">Droite</button>
     <button class="chip" data-v="zoom">Zoom sur le tatouage</button>
+    <button class="chip" id="snap">Prendre une photo</button>
   </div>
   <div class="hint" id="hint"></div>
   <div class="pop" id="pop" hidden>
@@ -67,6 +74,13 @@ button:focus-visible,input:focus-visible,label:focus-within{outline:2px solid va
     <button class="chip danger" id="pDel">Supprimer</button>
   </div>
   <div class="load" id="load">Chargement du corps…</div>
+</div>
+<div class="modal" id="shot" hidden>
+  <div class="mbox">
+    <img id="shotImg" alt="Capture du rendu">
+    <div class="acts"><a class="chip" id="shotDl" download="essayage-tatouage.png">Télécharger</a><button class="chip" id="shotX">Fermer</button></div>
+    <p>Si le téléchargement ne démarre pas, fais un clic droit sur l’image puis « Enregistrer l’image ».</p>
+  </div>
 </div>
 
 <style>
@@ -97,6 +111,11 @@ input[type=range]{width:100%;accent-color:var(--acc);height:28px}
 .acts{display:flex;gap:8px;flex-wrap:wrap}
 .acts .chip{flex:1}
 .danger{color:var(--acc)}
+.lib{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.lib button{aspect-ratio:1;border:1px solid var(--line);border-radius:10px;background:#fff;padding:8px;cursor:pointer}
+.lib button:hover{border-color:var(--acc)}
+.lib svg{width:100%;height:100%;display:block}
+.txt{width:100%;font:16px "Work Sans";padding:10px 12px;min-height:44px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
 fieldset{border:0;margin:0;padding:0;display:grid;gap:16px}
 fieldset:disabled{opacity:.45}
 .sec{font-size:12px;color:var(--mute);margin:0 0 -8px;font-weight:600}
@@ -110,6 +129,22 @@ fieldset:disabled{opacity:.45}
     <span>ou glisse-la ici · PNG, JPG…</span>
   </label>
   <div class="list" id="list"></div>
+
+  <div class="row">
+    <p class="sec">Motifs prêts à tester</p>
+    <div class="lib" id="lib"></div>
+  </div>
+
+  <div class="row">
+    <p class="sec">Écrire un texte</p>
+    <input class="txt" id="txt" type="text" maxlength="40" placeholder="Un prénom, une date, une phrase…">
+    <div class="grp" id="fonts">
+      <button class="chip" data-f="Great Vibes" aria-pressed="true" style="font-family:'Great Vibes';font-size:18px">Calligraphie</button>
+      <button class="chip" data-f="UnifrakturMaguntia" aria-pressed="false" style="font-family:UnifrakturMaguntia;font-size:16px">Gothique</button>
+      <button class="chip" data-f="Work Sans" aria-pressed="false">Simple</button>
+    </div>
+    <button class="chip" id="addTxt">Ajouter le texte</button>
+  </div>
 
   <fieldset id="ctl" disabled>
     <p class="sec">Réglages du tatouage sélectionné</p>
@@ -126,6 +161,7 @@ fieldset:disabled{opacity:.45}
     </div>
     <label class="check"><input type="checkbox" id="white" checked> Enlever le fond blanc</label>
     <label class="check"><input type="checkbox" id="flip"> Effet miroir</label>
+    <label class="check"><input type="checkbox" id="real" checked> Encre fondue dans la peau</label>
     <div class="acts">
       <button class="chip" id="dup">Dupliquer</button>
       <button class="chip danger" id="del">Supprimer</button>
@@ -155,7 +191,7 @@ const MODELS={homme:'models/homme.obj',femme:'models/femme.obj'};
 const SKINS=['#f1d3bd','#e0b593','#c68c63','#9a6440','#5e3a24'];
 const UNIT=10; // 1 unité MakeHuman = 1 dm = 10 cm
 
-const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true,preserveDrawingBuffer:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));
 renderer.outputColorSpace=THREE.SRGBColorSpace;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;
@@ -191,9 +227,10 @@ async function fetchModel(name){
     o.material=isEye?eyeMat:skinMat;o.userData.body=!isEye;});
   return cache[name]=g;
 }
-async function showModel(name){
+async function showModel(name,restoring){
   load.hidden=false;load.textContent='Chargement du corps…';
   try{
+    if(!restoring&&name===current&&bodyGroup){load.hidden=true;return true;}
     const g=await fetchModel(name);
     if(bodyGroup)scene.remove(bodyGroup);
     bodyGroup=g;scene.add(g);body=null;
@@ -202,11 +239,12 @@ async function showModel(name){
     current=name;
     $('bHomme').setAttribute('aria-pressed',name==='homme');$('bFemme').setAttribute('aria-pressed',name==='femme');
     tats.forEach(t=>{if(t.mesh){scene.remove(t.mesh);t.mesh.geometry.dispose();t.mesh=null;}t.point=null;});
-    renderList();say(tats.length?'Corps changé : clique pour replacer tes tatouages.':'Importe une image, puis clique sur le corps pour la poser.');
-    load.hidden=true;
+    renderList();say(tats.length?'Corps changé : glisse tes tatouages pour les replacer.':'Importe une image ou choisis un motif, puis glisse-le sur le corps.');
+    load.hidden=true;save();return true;
   }catch(e){
     load.hidden=true;
     say(name==='femme'?'Le corps femme n’est pas encore ajouté au site.':'Impossible de charger le corps.');
+    return false;
   }
 }
 $('bHomme').onclick=()=>showModel('homme');
@@ -227,10 +265,16 @@ function processImage(t){
     const l=(p[i]*.299+p[i+1]*.587+p[i+2]*.114)/255;
     if(t.mode==='ink'){p[i+3]=Math.round(p[i+3]*Math.min(1,Math.max(0,(0.92-l)/0.75)));p[i]=ir;p[i+1]=ig;p[i+2]=ib;}
     else if(t.white){const m=Math.min(p[i],p[i+1],p[i+2]);if(m>235)p[i+3]=0;else if(m>200)p[i+3]=Math.round(p[i+3]*(235-m)/35);}
+    if(t.real){ // encre sous la peau : couleurs un peu éteintes, grain irrégulier
+      const L=l*255;p[i]=p[i]*.82+L*.18;p[i+1]=p[i+1]*.82+L*.18;p[i+2]=p[i+2]*.82+L*.18;
+      p[i+3]=Math.round(p[i+3]*(.84+Math.random()*.12));
+    }
   }
   x.putImageData(d,0,0);
+  let out=cv;
+  if(t.real){out=document.createElement('canvas');out.width=w;out.height=h;const y=out.getContext('2d');y.filter=`blur(${Math.max(.6,w/900).toFixed(2)}px)`;y.drawImage(cv,0,0);}
   if(t.tex)t.tex.dispose();
-  t.tex=new THREE.CanvasTexture(cv);t.tex.colorSpace=THREE.SRGBColorSpace;t.tex.anisotropy=4;
+  t.tex=new THREE.CanvasTexture(out);t.tex.colorSpace=THREE.SRGBColorSpace;t.tex.anisotropy=4;
   t.aspect=h/w;
   if(t.mesh){t.mesh.material.map=t.tex;t.mesh.material.needsUpdate=true;build(t);}
 }
@@ -261,17 +305,37 @@ function facing(geo,n){
   geo.dispose();return g;
 }
 let pending=0;
-function rebuild(){if(pending)return;pending=requestAnimationFrame(()=>{pending=0;if(sel){build(sel);}});}
+function rebuild(){if(pending)return;pending=requestAnimationFrame(()=>{pending=0;if(sel){build(sel);}});save();}
 
-function addFromFile(f){
-  if(!f.type.startsWith('image/'))return;
-  const url=URL.createObjectURL(f),img=new Image();
-  img.onload=()=>{
-    const t={img,url,size:12,rot:0,op:90,mode:'orig',ink:'#1a1a1a',white:true,flip:false,point:null,normal:null,mesh:null,tex:null};
-    processImage(t);tats.push(t);select(t);say('Clique sur le corps pour poser ton tatouage.');
-  };
-  img.src=url;
+// ---- Ajout d'images (fichier, motif, texte) et sauvegarde
+const KEYS=['size','rot','op','mode','ink','white','flip','real'];
+function loadImg(src){return new Promise((ok,ko)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=ko;i.src=src;});}
+function shrink(img,max=1024){
+  const s=Math.min(1,max/Math.max(img.width,img.height)),c=document.createElement('canvas');
+  c.width=Math.max(1,Math.round(img.width*s));c.height=Math.max(1,Math.round(img.height*s));
+  c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+  const u=c.toDataURL('image/webp',.9);return u.startsWith('data:image/webp')?u:c.toDataURL('image/png');
 }
+async function addFromSrc(src,o={}){
+  const img=await loadImg(src);
+  const t={img,url:src,size:12,rot:0,op:90,mode:'orig',ink:'#1a1a1a',white:true,flip:false,real:true,point:null,normal:null,mesh:null,tex:null};
+  KEYS.forEach(k=>{if(o[k]!==undefined)t[k]=o[k];});
+  if(o.point){t.point=new THREE.Vector3().fromArray(o.point);t.normal=new THREE.Vector3().fromArray(o.normal);}
+  processImage(t);tats.push(t);build(t);return t;
+}
+async function addFromFile(f){
+  if(!f.type.startsWith('image/'))return;
+  const blob=URL.createObjectURL(f);
+  try{const t=await addFromSrc(shrink(await loadImg(blob)));select(t);say('Glisse la vignette sur le corps, ou clique sur le corps pour la poser.');save();}
+  catch(e){say('Image illisible.');}
+  URL.revokeObjectURL(blob);
+}
+let svT,skinIdx=1,ready=false;
+function save(){if(!ready)return;clearTimeout(svT);svT=setTimeout(()=>{
+  try{localStorage.setItem('tatouage3d',JSON.stringify({model:current,skin:skinIdx,tats:tats.map(t=>{
+    const o={src:t.url};KEYS.forEach(k=>o[k]=t[k]);if(t.point){o.point=t.point.toArray();o.normal=t.normal.toArray();}return o;})}));}
+  catch(e){say('Sauvegarde pleine : supprime quelques tatouages pour garder les nouveaux.');}
+},400);}
 $('file').onchange=e=>{[...e.target.files].forEach(addFromFile);e.target.value='';};
 const drop=$('drop');
 ['dragover','dragenter'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add('on');}));
@@ -310,20 +374,21 @@ document.addEventListener('pointerup',e=>{
 document.addEventListener('pointercancel',()=>{if(td?.ghost)td.ghost.remove();td=null;});
 function select(t){
   sel=t;$('ctl').disabled=!t;renderList();if(!t)return;
-  $('size').value=t.size;$('rot').value=t.rot;$('op').value=t.op;$('white').checked=t.white;$('flip').checked=t.flip;$('inkCol').value=t.ink;
+  $('size').value=t.size;$('rot').value=t.rot;$('op').value=t.op;$('white').checked=t.white;$('flip').checked=t.flip;$('real').checked=t.real;$('inkCol').value=t.ink;
   document.querySelectorAll('#mode .chip').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===t.mode));
   $('inkRow').hidden=t.mode!=='ink';$('white').closest('label').hidden=t.mode==='ink';outs();
 }
 function outs(){if(!sel)return;$('oSize').textContent=sel.size+' cm';$('oRot').textContent=sel.rot+'°';$('oOp').textContent=sel.op+' %';}
 $('size').oninput=e=>{sel.size=+e.target.value;outs();rebuild();};
 $('rot').oninput=e=>{sel.rot=+e.target.value;outs();rebuild();};
-$('op').oninput=e=>{sel.op=+e.target.value;outs();if(sel.mesh)sel.mesh.material.opacity=sel.op/100;};
-$('white').onchange=e=>{sel.white=e.target.checked;processImage(sel);};
-$('flip').onchange=e=>{sel.flip=e.target.checked;processImage(sel);};
-let inkT;$('inkCol').oninput=e=>{sel.ink=e.target.value;clearTimeout(inkT);inkT=setTimeout(()=>processImage(sel),60);};
-document.querySelectorAll('#mode .chip').forEach(b=>b.onclick=()=>{sel.mode=b.dataset.m;select(sel);processImage(sel);});
+$('op').oninput=e=>{sel.op=+e.target.value;outs();if(sel.mesh)sel.mesh.material.opacity=sel.op/100;save();};
+$('white').onchange=e=>{sel.white=e.target.checked;processImage(sel);save();};
+$('flip').onchange=e=>{sel.flip=e.target.checked;processImage(sel);save();};
+$('real').onchange=e=>{sel.real=e.target.checked;processImage(sel);save();};
+let inkT;$('inkCol').oninput=e=>{sel.ink=e.target.value;clearTimeout(inkT);inkT=setTimeout(()=>{processImage(sel);save();},60);};
+document.querySelectorAll('#mode .chip').forEach(b=>b.onclick=()=>{sel.mode=b.dataset.m;select(sel);processImage(sel);save();});
 $('del').onclick=()=>removeTat(sel);
-$('dup').onclick=()=>{const s=sel,t={...s,point:null,normal:null,mesh:null,tex:null};processImage(t);tats.push(t);select(t);say('Clique sur le corps pour poser la copie.');};
+$('dup').onclick=()=>{const s=sel,t={...s,point:null,normal:null,mesh:null,tex:null};processImage(t);tats.push(t);select(t);save();say('Glisse la copie sur le corps.');};
 
 // ---- Clic et glisser sur le corps
 const ray=new THREE.Raycaster(),ndc=new THREE.Vector2();
@@ -336,12 +401,12 @@ function hitTattoo(e){
   if(b&&b.distance<h.distance-0.05)return null;
   return tats.find(t=>t.mesh===h.object);
 }
-function place(t,hit){t.point=hit.point.clone();t.normal=hit.face.normal.clone().transformDirection(body.matrixWorld);build(t);renderList();}
+function place(t,hit){t.point=hit.point.clone();t.normal=hit.face.normal.clone().transformDirection(body.matrixWorld);build(t);renderList();save();}
 const pop=$('pop');let popT=null,moveMode=false;
 function showPop(t,e){const r=stage.getBoundingClientRect();popT=t;pop.style.left=(e.clientX-r.left)+'px';pop.style.top=(e.clientY-r.top)+'px';pop.hidden=false;}
 function hidePop(){pop.hidden=true;popT=null;}
 function removeTat(t){if(t.mesh){scene.remove(t.mesh);t.mesh.geometry.dispose();t.mesh.material.dispose();}
-  t.tex?.dispose();tats.splice(tats.indexOf(t),1);select(tats[tats.length-1]||null);hidePop();
+  t.tex?.dispose();tats.splice(tats.indexOf(t),1);save();select(tats[tats.length-1]||null);hidePop();
   if(!tats.length)say('Importe une image, puis glisse-la sur le corps.');}
 $('pMove').onclick=()=>{select(popT);hidePop();moveMode=true;say('Clique là où tu veux le mettre (ou fais-le glisser directement).');};
 $('pDel').onclick=()=>removeTat(popT);
@@ -402,13 +467,79 @@ document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{
 // ---- Peau
 const sk=$('skins');
 SKINS.forEach((c,i)=>{const b=document.createElement('button');b.className='sw';b.style.background=c;b.setAttribute('aria-label','Teinte de peau '+(i+1));
-  b.setAttribute('aria-pressed',i===1);b.onclick=()=>{skinMat.color.set(c);sk.querySelectorAll('.sw').forEach(x=>x.setAttribute('aria-pressed',x===b));};sk.appendChild(b);});
+  b.onclick=()=>setSkin(i);sk.appendChild(b);});
+function setSkin(i){skinIdx=i;skinMat.color.set(SKINS[i]);sk.querySelectorAll('.sw').forEach((x,j)=>x.setAttribute('aria-pressed',j===i));save();}
 
 // ---- Rendu
 function resize(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();}
 const ro=new ResizeObserver(resize);ro.observe(stage);resize();
 renderer.setAnimationLoop(()=>{stepZoom();ctr.update();renderer.render(scene,cam);});
-showModel('homme');
+// ---- Motifs prêts à tester (dessins originaux)
+const S='stroke="#111" stroke-linecap="round" stroke-linejoin="round" fill="none"';
+const pt=(a,r,c=50,d=50)=>[(c+r*Math.cos(a*Math.PI/180)).toFixed(1),(d+r*Math.sin(a*Math.PI/180)).toFixed(1)];
+function star(){let f='',o=[];for(let i=0;i<5;i++){const a=-90+72*i,O=pt(a,44,50,53),I=pt(a+36,18,50,53),J=pt(a-36,18,50,53);
+  f+=`<polygon points="50,53 ${O} ${I}" fill="#111"/>`;o.push(J.join(','),O.join(','));}
+  return f+`<polygon points="${o.join(' ')}" ${S} stroke-width="3"/>`;}
+function compass(){let f=`<circle cx="50" cy="50" r="30" ${S} stroke-width="2.5"/>`;
+  [[0,46],[90,46],[180,46],[270,46],[45,28],[135,28],[225,28],[315,28]].forEach(([a,R])=>{const T=pt(a-90,R),L=pt(a-90-45,R>40?9:6),Rr=pt(a-90+45,R>40?9:6);
+  f+=`<polygon points="50,50 ${T} ${L}" fill="#111"/><polygon points="50,50 ${T} ${Rr}" ${S} stroke-width="2"/>`;});return f;}
+function sun(){let f=`<circle cx="50" cy="50" r="15" ${S} stroke-width="5"/>`;for(let i=0;i<12;i++){const a=i*30,A=pt(a,23),B=pt(a,i%2?33:40);f+=`<line x1="${A[0]}" y1="${A[1]}" x2="${B[0]}" y2="${B[1]}" ${S} stroke-width="4"/>`;}return f;}
+const MOTIFS=[
+  ['Étoile nautique',star()],
+  ['Rose des vents',compass()],
+  ['Soleil',sun()],
+  ['Cœur',`<path d="M50 86C20 64 8 46 8 30 8 17 18 8 30 8c9 0 16 5 20 13 4-8 11-13 20-13 12 0 22 9 22 22 0 16-12 34-42 56z" ${S} stroke-width="6"/>`],
+  ['Ancre',`<circle cx="50" cy="13" r="7" ${S} stroke-width="5"/><path d="M50 20v66M33 32h34M16 60c2 18 16 27 34 27s32-9 34-27M10 66l6-8 8 6M90 66l-6-8-8 6" ${S} stroke-width="6"/>`],
+  ['Montagnes',`<circle cx="50" cy="50" r="44" ${S} stroke-width="4"/><path d="M12 68 34 40l10 13 14-22 30 37M12 68h76" ${S} stroke-width="4"/>`],
+  ['Vagues',`<circle cx="50" cy="50" r="44" ${S} stroke-width="4"/><path d="M14 48q12-14 24 0t24 0 24 0M14 64q12-14 24 0t24 0 24 0" ${S} stroke-width="4"/>`],
+  ['Flèche',`<path d="M8 50h80M74 38l14 12-14 12M8 50l-0 0M14 40l10 10-10 10M24 40l10 10-10 10" ${S} stroke-width="4"/>`]
+];
+const lib=$('lib');
+MOTIFS.forEach(([n,g])=>{const b=document.createElement('button');b.setAttribute('aria-label',n);b.title=n;
+  b.innerHTML=`<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">${g}</svg>`;
+  b.onclick=async()=>{
+    const svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="1024" height="1024">${g}</svg>`;
+    const img=await loadImg('data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg));
+    const t=await addFromSrc(shrink(img),{white:false});select(t);save();say('Glisse ce motif sur le corps.');
+  };lib.appendChild(b);});
+
+// ---- Texte
+let font='Great Vibes';
+document.querySelectorAll('#fonts .chip').forEach(b=>b.onclick=()=>{font=b.dataset.f;document.querySelectorAll('#fonts .chip').forEach(x=>x.setAttribute('aria-pressed',x===b));});
+$('addTxt').onclick=async()=>{
+  const v=$('txt').value.trim();if(!v){$('txt').focus();return;}
+  const px=160;try{await document.fonts.load(`${px}px "${font}"`);}catch(e){}
+  const c=document.createElement('canvas'),x=c.getContext('2d');x.font=`${px}px "${font}"`;
+  const m=x.measureText(v),pad=px*.35;c.width=Math.ceil(m.width+pad*2);c.height=Math.ceil(px*1.7);
+  x.font=`${px}px "${font}"`;x.fillStyle='#111';x.textBaseline='middle';x.fillText(v,pad,c.height/2);
+  const t=await addFromSrc(c.toDataURL('image/png'),{white:false,size:Math.min(30,Math.max(6,v.length*1.6))});
+  select(t);save();$('txt').value='';say('Glisse ton texte sur le corps.');
+};
+$('txt').addEventListener('keydown',e=>{if(e.key==='Enter')$('addTxt').click();});
+
+// ---- Photo
+$('snap').onclick=()=>{
+  hidePop();renderer.render(scene,cam);
+  const c=document.createElement('canvas');c.width=canvas.width;c.height=canvas.height;const x=c.getContext('2d');
+  const g=x.createRadialGradient(c.width/2,c.height*.35,0,c.width/2,c.height*.35,Math.max(c.width,c.height)*.7);
+  g.addColorStop(0,'#1d2a30');g.addColorStop(1,'#0a1013');x.fillStyle=g;x.fillRect(0,0,c.width,c.height);
+  x.drawImage(canvas,0,0);
+  const u=c.toDataURL('image/png');$('shotImg').src=u;$('shotDl').href=u;$('shot').hidden=false;
+};
+$('shotX').onclick=()=>$('shot').hidden=true;
+$('shot').addEventListener('click',e=>{if(e.target.id==='shot')$('shot').hidden=true;});
+
+// ---- Démarrage : on retrouve la dernière session
+(async()=>{
+  let st=null;try{st=JSON.parse(localStorage.getItem('tatouage3d')||'null');}catch(e){}
+  const ok=await showModel(st?.model||'homme',true);
+  if(!ok&&st?.model)await showModel('homme',true);
+  setSkin(st?.skin??1);
+  if(st){
+    for(const o of st.tats||[]){try{await addFromSrc(o.src,o);}catch(e){}}
+    if(tats.length){select(tats[tats.length-1]);say('Ta dernière session est revenue.');}}
+  ready=true;
+})();
 }
 </script>
 </body>
